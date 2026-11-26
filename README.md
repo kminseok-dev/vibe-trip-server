@@ -17,7 +17,7 @@
 | #33 | 커버 이미지 GCS 업로드 |
 | #9, #76, #80, #82 | 앨범 생성 알림 (FCM) |
 
-PR 16개, 리뷰 37건 반영. 현재 `album/**` + `alarm/**` 코드의 53%가 내 코드(`git blame` 기준).
+PR 16개(merge 11), 받은 리뷰 25건·인라인 코멘트 32건. 현재 `album/**` + `alarm/**` 코드의 53%가 내 코드(`git blame` 기준).
 
 ## API
 
@@ -49,8 +49,8 @@ POST /api/v1/albums (사진 1장, 여행지, 기간, 가사 여부, 보컬 성�
         └─ 실패 → FAILED 알림 (FCM) → CREATING 알림 삭제
 ```
 
-- `MusicGenerator`(`album/implement/ai/MusicGenerator.kt`)가 `RestClient`로 Suno API에 생성 요청을 보내고, 결과는 콜백 URI로 받음
-- 알림은 `@TransactionalEventListener(AFTER_COMMIT)`으로 **DB 커밋 이후에만** 발송
+- 내 담당: 앨범 생성 흐름과 비동기 음악 생성 구조(#3), 알림 저장·CREATING 알림 대체(#9), 알림 발송 시점 조정(#80)
+- 팀원 담당: Gemini 이미지 분석(`ImageAnalyzer`)·프롬프트, Suno API 연동(#47), 커밋 후 알림 발송(`AFTER_COMMIT`)
 - AI가 만든 제목도 서버에서 `Title` VO로 길이를 검증 (리뷰 반영: "프롬프트로 제한해도 AI는 지키지 않을 수 있다")
 
 ## 앨범 수정 — 동시 수정 처리
@@ -82,11 +82,10 @@ fun updateAlbum(albumId, editAlbum, coverImage, regenerateMusic)
 | 문제 | 해결 |
 |---|---|
 | 앨범 동시 수정 시 나중 요청이 앞 요청을 덮어씀 (lost update) | `@Version` 낙관적 락 + `@Retryable` |
-| 완료·실패 알림이 와도 "생성 중" 알림이 계속 조회됨 | 완료·실패 이벤트 처리 시 CREATING 알림 삭제 |
+| 완료되면 "생성 중" 알림이 남아 있음 | 완료 알림 저장 시 CREATING 알림을 대체하도록 구현(#9) |
 | 알림 발송 시점이 음악 생성 요청보다 앞섬 | 생성 요청 직후로 발송 시점 이동, CREATING 알림 taskId 제거 |
 | 수정 시 커버 이미지가 사라짐 | 이미지 미변경 시 기존 URL 유지 |
 | 커서 페이징 오동작 | `ltCursor` 비교 대상 수정 |
-| Loki 로그 미수집 | Promtail 엔드포인트 IP 수정 |
 
 ## 코드 리뷰에서 배운 것
 
